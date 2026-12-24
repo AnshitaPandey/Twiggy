@@ -7,20 +7,21 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 
-# Import models so Alembic can see them
-from app.db.base import Base
-from app.models import *  # noqa: F401, F403
-from app.core.config import settings
-
+# this is the Alembic Config object
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
+# Import your models so Alembic can see them
+from app.db.base import Base
+from app.models import *  # noqa: F401, F403
+
 target_metadata = Base.metadata
 
-# Override sqlalchemy.url with the async one from settings
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# Override sqlalchemy.url from settings
+from app.core.config import settings
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL_SYNC)
 
 
 def run_migrations_offline() -> None:
@@ -48,6 +49,7 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        url=settings.DATABASE_URL,  # async URL
     )
 
     async with connectable.connect() as connection:

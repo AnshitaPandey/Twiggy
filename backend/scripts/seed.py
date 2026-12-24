@@ -1,13 +1,20 @@
 """
 Seed the database with the official Twiggy dataset.
 120 restaurants + 3000 dishes.
+
+Usage:
+    cd backend
+    python -m scripts.seed
+    # or with force re-seed:
+    python -m scripts.seed --force
 """
+import argparse
 import asyncio
 import json
 import sys
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Make sure we can import app
@@ -19,27 +26,37 @@ from app.models.restaurant import Restaurant
 from app.models.dish import Dish
 
 
-# Path to the dataset (adjust if your folder structure is different)
-DATASET_DIR = Path("/dataset/twiggy_genie_v1")
-# Fallback for local non-Docker runs
-if not DATASET_DIR.exists():
-    DATASET_DIR = Path(__file__).resolve().parents[2] / "dataset" / "twiggy_genie_v1"
+def find_dataset_dir() -> Path:
+    """Locate the dataset directory (Docker or local)."""
+    candidates = [
+        Path("/dataset/twiggy_genie_v1"),                          # Docker
+        Path(__file__).resolve().parents[2] / "dataset" / "twiggy_genie_v1",  # local
+        Path(__file__).resolve().parents[3] / "dataset" / "twiggy_genie_v1",
+    ]
+    for path in candidates:
+        if (path / "restaurants.json").exists() and (path / "dishes.json").exists():
+            return path
+    raise FileNotFoundError(
+        "Could not find dataset. Expected restaurants.json + dishes.json "
+        "under dataset/twiggy_genie_v1/"
+    )
 
 
-async def seed() -> None:
-    restaurants_path = DATASET_DIR / "restaurants.json"
-    dishes_path = DATASET_DIR / "dishes.json"
+async def clear_data(session: AsyncSession) -> None:
+    """Delete all restaurants and dishes (cascade will clean related rows)."""
+    print("🗑️  Clearing existing restaurants & dishes...")
+    await session.execute(text("DELETE FROM dishes"))
+    await session.execute(text("DELETE FROM restaurants"))
+    await session.commit()
+    print("   ✅ Cleared")
 
-    if not restaurants_path.exists():
-        print(f"❌ restaurants.json not found at {restaurants_path}")
-        print("   Expected location: twiggy/dataset/restaurants.json")
-        sys.exit(1)
 
-    if not dishes_path.exists():
-        print(f"❌ dishes.json not found at {dishes_path}")
-        sys.exit(1)
+async def seed(force: bool = False) -> None:
+    dataset_dir = find_dataset_dir()
+    restaurants_path = dataset_dir / "restaurants.json"
+    dishes_path = dataset_dir / "dishes.json"
 
-    print(f"📂 Loading data from {DATASET_DIR}")
+    print(f"📂 Loading data from {dataset_dir}")
 
     with open(restaurants_path, encoding="utf-8") as f:
         restaurants_data = json.load(f)
@@ -52,11 +69,16 @@ async def seed() -> None:
 
     async with AsyncSessionLocal() as session:
         # Check if already seeded
-        result = await session.execute(select(Restaurant).limit(1))
-        if result.scalar_one_or_none() is not None:
-            print("⚠️  Database already has restaurants. Skipping seed.")
-            print("   To re-seed, drop the tables first.")
+        result = await session.execute(select(func.count()).select_from(Restaurant))
+        existing_count = result.scalar_one()
+
+        if existing_count > 0 and not force:
+            print(f"⚠️  Database already has {existing_count} restaurants. Skipping seed.")
+            print("   To re-seed, run with --force")
             return
+
+        if existing_count > 0 and force:
+            await clear_data(session)
 
         # Insert restaurants
         print("🍽️  Inserting restaurants...")
@@ -67,12 +89,12 @@ async def seed() -> None:
                 city=r["city"],
                 cuisine=r["cuisine"],
                 description=r.get("description"),
-                lat=r["lat"],
-                lng=r["lng"],
-                rating=r["rating"],
+                lat=float(r["lat"]),
+                lng=float(r["lng"]),
+                rating=float(r.get("rating", 0.0)),
                 open_hours=r.get("open_hours"),
-                is_open=r["is_open"],
-                price_band=r["price_band"],
+                is_open=bool(r.get("is_open", True)),
+                price_band=int(r.get("price_band", 2)),
             )
             session.add(restaurant)
 
@@ -90,12 +112,12 @@ async def seed() -> None:
                     restaurant_id=d["restaurant_id"],
                     name=d["name"],
                     veg_type=d["veg_type"],
-                    jain_friendly=d["jain_friendly"],
-                    spice_level=d["spice_level"],
+                    jain_friendly=bool(d.get("jain_friendly", False)),
+                    spice_level=int(d.get("spice_level", 0)),
                     allergens=d.get("allergens") or [],
-                    price=d["price"],
-                    prep_minutes=d["prep_minutes"],
-                    rating=d["rating"],
+                    price=int(d["price"]),
+                    prep_minutes=int(d.get("prep_minutes", 15)),
+                    rating=float(d.get("rating", 0.0)),
                 )
                 session.add(dish)
             await session.flush()
@@ -110,13 +132,45 @@ async def create_tables() -> None:
     """Create all tables (useful if Alembic is not used yet)."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    print("✅ Tables created")
+    print("✅ Tables created (or already exist)")
+
+
+async def verify() -> None:
+    """Print counts to confirm seeding worked."""
+    async with AsyncSessionLocal() as session:
+        r_count = (await session.execute(select(func.count()).select_from(Restaurant))).scalar_one()
+        d_count = (await session.execute(select(func.count()).select_from(Dish))).scalar_one()
+        open_count = (
+            await session.execute(
+                select(func.count()).select_from(Restaurant).where(Restaurant.is_open == True)
+            )
+        ).scalar_one()
+
+        print("\n📊 Verification")
+        print(f"   Restaurants : {r_count} (expected 120)")
+        print(f"   Open        : {open_count}")
+        print(f"   Dishes      : {d_count} (expected 3000)")
+
+        if r_count == 120 and d_count == 3000:
+            print("   ✅ Counts look correct")
+        else:
+            print("   ⚠️  Counts do not match expected values")
 
 
 async def main() -> None:
+    parser = argparse.ArgumentParser(description="Seed Twiggy database")
+    parser.add_argument("--force", action="store_true", help="Clear existing data and re-seed")
+    parser.add_argument("--verify-only", action="store_true", help="Only run verification")
+    args = parser.parse_args()
+
+    if args.verify_only:
+        await verify()
+        await engine.dispose()
+        return
+
     await create_tables()
-    await seed()
-    # Cleanly dispose the engine so the connection pool is closed
+    await seed(force=args.force)
+    await verify()
     await engine.dispose()
 
 
