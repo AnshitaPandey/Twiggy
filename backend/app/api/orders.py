@@ -17,7 +17,8 @@ async def preview(
     data: Optional[PreviewRequest] = None,
     db: AsyncSession = Depends(get_db),
 ):
-    return await orders.preview_order(db, current_user, data.max_total if data else None)
+    data = data or PreviewRequest()
+    return await orders.preview_order(db, current_user, data.max_total, data.exclude_allergens)
 
 
 @router.post("", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
@@ -25,7 +26,7 @@ async def place(
     data: PlaceOrderRequest, current_user: CurrentUser, db: AsyncSession = Depends(get_db)
 ):
     return await orders.place_order(
-        db, current_user, data.confirmation_id, data.confirm_high_value
+        db, current_user, data.confirmation_id, data.confirm_high_value,
     )
 
 

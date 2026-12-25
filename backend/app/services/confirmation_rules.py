@@ -63,12 +63,17 @@ def check_max_total(total: int, max_total: Optional[int]) -> None:
         )
 
 
-def check_high_value(total: int, confirmed: bool) -> None:
-    if total > HIGH_VALUE_LIMIT and not confirmed:
-        raise AppError(
-            "HIGH_VALUE_NOT_CONFIRMED",
-            f"Total ₹{total} is above ₹{HIGH_VALUE_LIMIT}. Ask the user again, "
-            "then send confirm_high_value=true.",
-            409,
-            {"total": total, "limit": HIGH_VALUE_LIMIT},
-        )
+def check_high_value(total: int, asked: bool, confirmed: bool) -> None:
+    """A large order is refused once, even if the flag is already set.
+
+    The caller records that refusal, so the flag only counts on a later call.
+    """
+    if total <= HIGH_VALUE_LIMIT or (asked and confirmed):
+        return
+    raise AppError(
+        "HIGH_VALUE_NOT_CONFIRMED",
+        f"Total ₹{total} is above ₹{HIGH_VALUE_LIMIT}. Ask the user now; only if they "
+        "agree, call again with confirm_high_value=true.",
+        409,
+        {"total": total, "limit": HIGH_VALUE_LIMIT},
+    )

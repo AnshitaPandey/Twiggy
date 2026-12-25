@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.catalog import with_extra_allergens
 from app.core.config import settings
 from app.core.errors import AppError
 from app.guardrails.availability import accepting_orders
@@ -104,6 +105,7 @@ async def change_item(
     quantity: int,
     mode: str = "add",
     replace_cart: bool = False,
+    exclude_allergens: Optional[list[str]] = None,
 ) -> CartOut:
     dish_id = dish_id.strip().upper()
     await lock_user(db, user.id)
@@ -135,8 +137,9 @@ async def change_item(
             f"{restaurant.name} is in {restaurant.city}; your city is {user.city or 'not set'}.",
             409,
         )
+    allergens = with_extra_allergens(user.allergens, exclude_allergens)
     reason = blocked_reason(
-        user.diet, user.allergens, dish.veg_type, dish.jain_friendly, dish.allergens
+        user.diet, allergens, dish.veg_type, dish.jain_friendly, dish.allergens
     )
     if reason:
         raise AppError(reason, _BLOCK_MESSAGES[reason], 409, {"dish_id": dish.id})

@@ -1,4 +1,5 @@
 """Canonical allergen and city values. Unknown input is rejected, never ignored."""
+from app.core.errors import AppError
 
 ALLERGENS = ("dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut")
 CITIES = ("Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune")
@@ -51,3 +52,13 @@ def normalize_city(value: str) -> str:
     if key not in _CITY_ALIASES:
         raise ValueError(f"Unsupported city '{value}'. Allowed: {', '.join(CITIES)}")
     return _CITY_ALIASES[key]
+
+
+def with_extra_allergens(profile: list[str], extra: list[str] | None) -> list[str]:
+    """Profile allergies plus any named for this request. Requests can only add."""
+    if not extra:
+        return profile
+    try:
+        return sorted(set(profile) | set(normalize_allergens(extra)))
+    except ValueError as error:
+        raise AppError("UNKNOWN_ALLERGEN", str(error), 422)

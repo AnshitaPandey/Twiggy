@@ -3,17 +3,23 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.routing import Route
 
 from app.core.config import settings
 from app.core.errors import AppError
 from app.api import api_router
+from app.mcp_server.http import MCPEndpoint
+
+
+mcp_endpoint = MCPEndpoint()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print(f"🚀 Starting {settings.APP_NAME} v{settings.APP_VERSION}")
     print(f"   Environment: {settings.ENVIRONMENT}")
-    yield
+    async with mcp_endpoint.run():
+        yield
     print("👋 Shutting down Twiggy Commerce API")
 
 
@@ -33,6 +39,7 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+app.router.routes.append(Route("/mcp", endpoint=mcp_endpoint))
 
 
 @app.exception_handler(AppError)

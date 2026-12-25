@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, StrictBool
 
 
 class PreviewRequest(BaseModel):
+    exclude_allergens: List[str] = Field(default_factory=list)
     max_total: Optional[int] = Field(default=None, ge=1)
 
 

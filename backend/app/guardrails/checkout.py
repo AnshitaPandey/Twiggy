@@ -6,7 +6,12 @@ from app.guardrails.availability import accepting_orders
 from app.guardrails.diet import blocked_reason
 
 
-def check_checkout(user: Any, items: Sequence[Any], enforce_hours: bool) -> None:
+def check_checkout(
+    user: Any,
+    items: Sequence[Any],
+    enforce_hours: bool,
+    allergens: Sequence[str] | None = None,
+) -> None:
     """items are cart items with .dish and .dish.restaurant loaded."""
     if not items:
         raise AppError("EMPTY_CART", "Your cart is empty.", 409)
@@ -25,7 +30,9 @@ def check_checkout(user: Any, items: Sequence[Any], enforce_hours: bool) -> None
     for item in items:
         dish = item.dish
         reason = blocked_reason(
-            user.diet, user.allergens, dish.veg_type, dish.jain_friendly, dish.allergens
+            user.diet,
+            user.allergens if allergens is None else list(allergens),
+            dish.veg_type, dish.jain_friendly, dish.allergens
         )
         if reason:
             raise AppError(

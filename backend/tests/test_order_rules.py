@@ -56,9 +56,12 @@ def test_limits() -> None:
     rules.check_max_total(300, 300)
     rules.check_max_total(9999, None)
     assert code_of(lambda: rules.check_max_total(301, 300)) == "OVER_MAX_TOTAL"
-    rules.check_high_value(2000, False)
-    rules.check_high_value(2001, True)
-    assert code_of(lambda: rules.check_high_value(2001, False)) == "HIGH_VALUE_NOT_CONFIRMED"
+    rules.check_high_value(2000, False, False)
+    rules.check_high_value(2001, True, True)
+    for asked, flag in ((False, True), (True, False)):
+        assert code_of(
+            lambda: rules.check_high_value(2001, asked, flag)
+        ) == "HIGH_VALUE_NOT_CONFIRMED"
 
 
 def item(**changes) -> NS:

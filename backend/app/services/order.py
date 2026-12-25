@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.catalog import with_extra_allergens
 from app.core.config import settings
 from app.core.errors import AppError
 from app.guardrails.budget import HIGH_VALUE_LIMIT, budget_warnings
@@ -58,11 +59,17 @@ async def _quote(db: AsyncSession, user: User, cart: Cart) -> dict:
 
 
 async def preview_order(
-    db: AsyncSession, user: User, max_total: Optional[int] = None
+    db: AsyncSession, user: User, max_total: Optional[int] = None,
+    exclude_allergens: Optional[list[str]] = None,
 ) -> PreviewOut:
     await lock_user(db, user.id)
     cart = await load_cart(db, user.id)
-    check_checkout(user, cart.items if cart else [], settings.ENFORCE_OPEN_HOURS)
+    check_checkout(
+        user,
+        cart.items if cart else [],
+        settings.ENFORCE_OPEN_HOURS,
+        with_extra_allergens(user.allergens, exclude_allergens),
+    )
     quote = await _quote(db, user, cart)
     total = quote["total"]
     rules.check_max_total(total, max_total)
@@ -102,7 +109,7 @@ async def preview_order(
 
 
 async def place_order(
-    db: AsyncSession, user: User, confirmation_id: str, confirm_high_value: bool = False
+    db: AsyncSession, user: User, confirmation_id: str, confirm_high_value: bool = False,
 ) -> OrderOut:
     # The user lock makes a double click wait, then find the confirmation already used.
     await lock_user(db, user.id)
@@ -123,7 +130,15 @@ async def place_order(
     quote = await _quote(db, user, cart)
     rules.check_unchanged(token, quote["fingerprint"])
     check_checkout(user, cart.items, settings.ENFORCE_OPEN_HOURS)
-    rules.check_high_value(quote["total"], confirm_high_value)
+    summary = token.summary or {}
+    try:
+        rules.check_high_value(
+            quote["total"], bool(summary.get("high_value_asked")), confirm_high_value
+        )
+    except AppError:
+        token.summary = {**summary, "high_value_asked": True}
+        await db.commit()  # remember that the caller has now been told
+        raise
 
     consumed = await db.execute(
         update(ConfirmationToken)

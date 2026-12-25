@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.catalog import normalize_city
+from app.core.catalog import normalize_city, with_extra_allergens
 from app.core.config import settings
 from app.core.errors import AppError
 from app.guardrails.availability import accepting_orders
@@ -82,7 +82,9 @@ async def search_restaurants(
     min_rating: Optional[float] = None,
     open_only: bool = True,
     limit: int = 10,
+    exclude_allergens: Optional[list[str]] = None,
 ) -> SearchResponse:
+    allergens = with_extra_allergens(user.allergens, exclude_allergens)
     wanted = city or user.city
     if not wanted:
         raise AppError("CITY_REQUIRED", "Set a city in your profile or pass one.")
@@ -112,7 +114,7 @@ async def search_restaurants(
         matches = match_dishes(
             restaurant.dishes,
             user.diet,
-            user.allergens,
+            allergens,
             filters,
             km,
             settings.DELIVERY_SPEED_KMH,
@@ -134,8 +136,10 @@ async def search_restaurants(
 
 
 async def get_menu(
-    db: AsyncSession, user: User, restaurant_id: str, include_unsafe: bool = False
+    db: AsyncSession, user: User, restaurant_id: str, include_unsafe: bool = False,
+    exclude_allergens: Optional[list[str]] = None,
 ) -> MenuResponse:
+    allergens = with_extra_allergens(user.allergens, exclude_allergens)
     result = await db.execute(
         select(Restaurant)
         .where(Restaurant.id == restaurant_id.upper())
@@ -151,7 +155,7 @@ async def get_menu(
     hidden = 0
     for dish in sorted(restaurant.dishes, key=lambda item: item.id):
         reason = blocked_reason(
-            user.diet, user.allergens, dish.veg_type, dish.jain_friendly, dish.allergens
+            user.diet, allergens, dish.veg_type, dish.jain_friendly, dish.allergens
         )
         if reason and not include_unsafe:
             hidden += 1
