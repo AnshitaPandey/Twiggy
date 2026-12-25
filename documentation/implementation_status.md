@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Update, 26 Dec 2026
+Phases 4, 5 and the Phase 6 MCP server are built. 165 tests pass on local PostgreSQL 16. MCP was checked with the Inspector CLI and the Python SDK client, not yet with a desktop client. Docker and deployment are untested. The review below describes commit `61eddb3` and is out of date.
+
+
 Reviewed: commit `61eddb3`, 25 Dec 2026.
 Method: read the source; all Python compiles; two bugs reproduced with small standalone checks. **The app, migration, seed and endpoints were not run** (no packages or PostgreSQL in the review environment). "Built" means the code exists.
 
