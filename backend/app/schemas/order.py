@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 
 class PreviewRequest(BaseModel):
@@ -11,7 +11,7 @@ class PreviewRequest(BaseModel):
 
 class PlaceOrderRequest(BaseModel):
     confirmation_id: str = Field(..., min_length=1, max_length=100)
-    confirm_high_value: bool = False
+    confirm_high_value: StrictBool = False  # "yes" or 1 is not a confirmation
 
 
 class OrderLine(BaseModel):
