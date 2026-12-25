@@ -1,7 +1,11 @@
 from typing import List, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.core.catalog import normalize_allergens, normalize_city
+
+DIET_PATTERN = "^(veg|nonveg|jain|eggetarian)$"
 
 
 class Token(BaseModel):
@@ -17,13 +21,28 @@ class TokenPayload(BaseModel):
 
 class UserSignup(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=6)
+    password: str = Field(..., min_length=6, max_length=72)
     name: Optional[str] = None
-    diet: str = Field(default="veg", pattern="^(veg|nonveg|jain|eggetarian)$")
+    diet: str = Field(default="veg", pattern=DIET_PATTERN)
     allergens: List[str] = Field(default_factory=list)
     default_budget: Optional[int] = Field(default=None, ge=0)
     city: Optional[str] = None
     address: Optional[dict] = None
+
+    @field_validator("email")
+    @classmethod
+    def lower_email(cls, value: str) -> str:
+        return value.lower()
+
+    @field_validator("allergens")
+    @classmethod
+    def check_allergens(cls, value: List[str]) -> List[str]:
+        return normalize_allergens(value)
+
+    @field_validator("city")
+    @classmethod
+    def check_city(cls, value: Optional[str]) -> Optional[str]:
+        return None if value is None else normalize_city(value)
 
 
 class UserLogin(BaseModel):
@@ -33,11 +52,31 @@ class UserLogin(BaseModel):
 
 class UserUpdate(BaseModel):
     name: Optional[str] = None
-    diet: Optional[str] = Field(default=None, pattern="^(veg|nonveg|jain|eggetarian)$")
+    diet: Optional[str] = Field(default=None, pattern=DIET_PATTERN)
     allergens: Optional[List[str]] = None
     default_budget: Optional[int] = Field(default=None, ge=0)
     city: Optional[str] = None
     address: Optional[dict] = None
+
+    # Validators skip omitted fields, so these only reject an explicit null.
+    @field_validator("diet")
+    @classmethod
+    def diet_not_null(cls, value: Optional[str]) -> str:
+        if value is None:
+            raise ValueError("diet cannot be null")
+        return value
+
+    @field_validator("allergens")
+    @classmethod
+    def check_allergens(cls, value: Optional[List[str]]) -> List[str]:
+        if value is None:
+            raise ValueError("allergens cannot be null; send [] to clear")
+        return normalize_allergens(value)
+
+    @field_validator("city")
+    @classmethod
+    def check_city(cls, value: Optional[str]) -> Optional[str]:
+        return None if value is None else normalize_city(value)
 
 
 class UserOut(BaseModel):
@@ -55,11 +94,21 @@ class UserOut(BaseModel):
 
 
 class EvalTokenRequest(BaseModel):
-    diet: str = Field(default="veg", pattern="^(veg|nonveg|jain|eggetarian)$")
+    diet: str = Field(default="veg", pattern=DIET_PATTERN)
     allergens: List[str] = Field(default_factory=list)
     city: str = "Bengaluru"
     budget: Optional[int] = Field(default=500, ge=0)
     name: Optional[str] = None
+
+    @field_validator("allergens")
+    @classmethod
+    def check_allergens(cls, value: List[str]) -> List[str]:
+        return normalize_allergens(value)
+
+    @field_validator("city")
+    @classmethod
+    def check_city(cls, value: str) -> str:
+        return normalize_city(value)
 
 
 class EvalTokenResponse(BaseModel):

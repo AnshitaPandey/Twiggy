@@ -1,7 +1,8 @@
 import uuid
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import (
@@ -10,12 +11,13 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
+from app.models.restaurant import Restaurant
 from app.models.user import User
 from app.schemas.auth import EvalTokenRequest, UserSignup, UserUpdate
 
 
 async def get_user_by_email(db: AsyncSession, email: str) -> Optional[User]:
-    result = await db.execute(select(User).where(User.email == email))
+    result = await db.execute(select(User).where(User.email == email.lower()))
     return result.scalar_one_or_none()
 
 
@@ -24,84 +26,90 @@ async def get_user_by_id(db: AsyncSession, user_id: uuid.UUID) -> Optional[User]
     return result.scalar_one_or_none()
 
 
+async def _save(db: AsyncSession, user: User) -> User:
+    # Commit before the response is built, so a returned token is usable at once.
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
 async def create_user(db: AsyncSession, data: UserSignup) -> User:
-    existing = await get_user_by_email(db, data.email)
-    if existing:
+    if await get_user_by_email(db, data.email):
         raise ValueError("Email already registered")
 
     user = User(
-        email=data.email.lower(),
+        email=data.email,
         password_hash=hash_password(data.password),
         name=data.name,
         diet=data.diet,
-        allergens=data.allergens or [],
+        allergens=data.allergens,
         default_budget=data.default_budget,
         city=data.city,
         address=data.address,
         is_eval_user=False,
     )
     db.add(user)
-    await db.flush()
-    await db.refresh(user)
-    return user
+    try:
+        return await _save(db, user)
+    except IntegrityError:
+        # Two signups with the same email arrived together.
+        await db.rollback()
+        raise ValueError("Email already registered")
 
 
 async def authenticate_user(db: AsyncSession, email: str, password: str) -> Optional[User]:
-    user = await get_user_by_email(db, email.lower())
-    if not user:
+    user = await get_user_by_email(db, email)
+    if not user or not user.is_active:
         return None
     if not verify_password(password, user.password_hash):
-        return None
-    if not user.is_active:
         return None
     return user
 
 
 async def update_user(db: AsyncSession, user: User, data: UserUpdate) -> User:
     update_data = data.model_dump(exclude_unset=True)
+    # A saved address belongs to the old city, so drop it when only the city changes.
+    city_changed = "city" in update_data and update_data["city"] != user.city
+    if city_changed and "address" not in update_data:
+        update_data["address"] = None
     for field, value in update_data.items():
         setattr(user, field, value)
-    await db.flush()
-    await db.refresh(user)
-    return user
+    return await _save(db, user)
+
+
+async def _city_address(db: AsyncSession, city: str) -> dict:
+    """Default delivery point: the centre of the city's seeded restaurants."""
+    result = await db.execute(
+        select(func.avg(Restaurant.lat), func.avg(Restaurant.lng)).where(Restaurant.city == city)
+    )
+    lat, lng = result.one()
+    address: dict = {"line1": "Eval Address", "city": city}
+    if lat is not None and lng is not None:
+        address.update(lat=round(float(lat), 6), lng=round(float(lng), 6))
+    return address
 
 
 async def create_eval_user(db: AsyncSession, data: EvalTokenRequest) -> User:
-    """
-    Create a fresh disposable user for evaluation / MCP testing.
-    Email is generated so it never collides with real users.
-    """
-    unique = uuid.uuid4().hex[:12]
-    email = f"eval_{unique}@twiggy.local"
-
+    """Create a fresh disposable user for evaluation and MCP testing."""
     user = User(
-        email=email,
-        password_hash=hash_password(uuid.uuid4().hex),  # random unusable password
+        email=f"eval_{uuid.uuid4().hex[:12]}@twiggy.local",
+        password_hash=hash_password(uuid.uuid4().hex),  # random, unusable password
         name=data.name or f"Eval User ({data.diet})",
         diet=data.diet,
-        allergens=data.allergens or [],
+        allergens=data.allergens,
         default_budget=data.budget,
         city=data.city,
-        address={
-            "line1": "Eval Address",
-            "city": data.city,
-            "lat": 12.9716,   # default Bengaluru coords; can be improved later
-            "lng": 77.5946,
-        },
+        address=await _city_address(db, data.city),
         is_eval_user=True,
         is_active=True,
     )
     db.add(user)
-    await db.flush()
-    await db.refresh(user)
-    return user
+    return await _save(db, user)
 
 
 def issue_tokens(user: User) -> dict:
-    access = create_access_token(subject=str(user.id))
-    refresh = create_refresh_token(subject=str(user.id))
     return {
-        "access_token": access,
-        "refresh_token": refresh,
+        "access_token": create_access_token(subject=str(user.id)),
+        "refresh_token": create_refresh_token(subject=str(user.id)),
         "token_type": "bearer",
     }

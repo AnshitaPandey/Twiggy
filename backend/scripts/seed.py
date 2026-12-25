@@ -20,26 +20,35 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # Make sure we can import app
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.core.catalog import ALLERGENS
 from app.db.session import AsyncSessionLocal, engine
-from app.db.base import Base
 from app.models.restaurant import Restaurant
 from app.models.dish import Dish
 
 
 def find_dataset_dir() -> Path:
     """Locate the dataset directory (Docker or local)."""
-    candidates = [
-        Path("/dataset/twiggy_genie_v1"),                          # Docker
-        Path(__file__).resolve().parents[2] / "dataset" / "twiggy_genie_v1",  # local
-        Path(__file__).resolve().parents[3] / "dataset" / "twiggy_genie_v1",
-    ]
-    for path in candidates:
+    roots = [Path("/"), *Path(__file__).resolve().parents]
+    for root in roots:
+        path = root / "dataset" / "twiggy_genie_v1"
         if (path / "restaurants.json").exists() and (path / "dishes.json").exists():
             return path
     raise FileNotFoundError(
         "Could not find dataset. Expected restaurants.json + dishes.json "
         "under dataset/twiggy_genie_v1/"
     )
+
+
+def valid_dishes(rows: list[dict]) -> list[dict]:
+    """Drop dishes whose allergen data cannot be trusted, and say which."""
+    good: list[dict] = []
+    for row in rows:
+        allergens = row.get("allergens")
+        if isinstance(allergens, list) and all(a in ALLERGENS for a in allergens):
+            good.append(row)
+        else:
+            print(f"   ⚠️  Rejected {row.get('id')}: bad allergens {allergens!r}")
+    return good
 
 
 async def clear_data(session: AsyncSession) -> None:
@@ -62,7 +71,7 @@ async def seed(force: bool = False) -> None:
         restaurants_data = json.load(f)
 
     with open(dishes_path, encoding="utf-8") as f:
-        dishes_data = json.load(f)
+        dishes_data = valid_dishes(json.load(f))
 
     print(f"   Found {len(restaurants_data)} restaurants")
     print(f"   Found {len(dishes_data)} dishes")
@@ -114,7 +123,7 @@ async def seed(force: bool = False) -> None:
                     veg_type=d["veg_type"],
                     jain_friendly=bool(d.get("jain_friendly", False)),
                     spice_level=int(d.get("spice_level", 0)),
-                    allergens=d.get("allergens") or [],
+                    allergens=d["allergens"],
                     price=int(d["price"]),
                     prep_minutes=int(d.get("prep_minutes", 15)),
                     rating=float(d.get("rating", 0.0)),
@@ -126,13 +135,6 @@ async def seed(force: bool = False) -> None:
         await session.commit()
         print(f"   ✅ {len(dishes_data)} dishes inserted")
         print("🎉 Seed completed successfully!")
-
-
-async def create_tables() -> None:
-    """Create all tables (useful if Alembic is not used yet)."""
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    print("✅ Tables created (or already exist)")
 
 
 async def verify() -> None:
@@ -168,7 +170,6 @@ async def main() -> None:
         await engine.dispose()
         return
 
-    await create_tables()
     await seed(force=args.force)
     await verify()
     await engine.dispose()

@@ -1,7 +1,13 @@
 from functools import lru_cache
 from typing import List, Optional
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_PUBLIC_KEYS = {
+    "change-me-in-production-use-openssl-rand-hex-32",
+    "dev-secret-key-change-in-production",
+}
 
 
 class Settings(BaseSettings):
@@ -12,11 +18,11 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Application
+    # Application (defaults are the safe, production values)
     APP_NAME: str = "Twiggy Commerce API"
     APP_VERSION: str = "0.1.0"
-    ENVIRONMENT: str = "development"
-    DEBUG: bool = True
+    ENVIRONMENT: str = "production"
+    DEBUG: bool = False
 
     # Server
     HOST: str = "0.0.0.0"
@@ -41,6 +47,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3000",
     ]
 
+    # Delivery and opening hours
+    DELIVERY_SPEED_KMH: float = 25.0
+    ENFORCE_OPEN_HOURS: bool = False
+
     # Confirmation tokens
     CONFIRMATION_TOKEN_EXPIRE_SECONDS: int = 300  # 5 minutes
 
@@ -49,7 +59,18 @@ class Settings(BaseSettings):
 
     # Gemini (for later phases)
     GEMINI_API_KEY: Optional[str] = None
-    GEMINI_MODEL: str = "gemini-2.0-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+
+    @model_validator(mode="after")
+    def require_private_key(self) -> "Settings":
+        if self.ENVIRONMENT.lower() in {"development", "test"}:
+            return self
+        if self.SECRET_KEY in _PUBLIC_KEYS or len(self.SECRET_KEY) < 32:
+            raise ValueError(
+                "Set a private SECRET_KEY of 32+ characters, "
+                "or set ENVIRONMENT=development for local work."
+            )
+        return self
 
 
 @lru_cache

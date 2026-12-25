@@ -1,10 +1,12 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.core.config import settings
-from app.api import api_router   # ← add this
+from app.core.errors import AppError
+from app.api import api_router
 
 
 @asynccontextmanager
@@ -30,7 +32,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(api_router)   # ← add this
+app.include_router(api_router)
+
+
+@app.exception_handler(AppError)
+async def app_error_handler(request: Request, error: AppError) -> JSONResponse:
+    return JSONResponse(
+        status_code=error.status_code,
+        content={"code": error.code, "message": error.message, "details": error.details},
+    )
 
 
 @app.get("/health")

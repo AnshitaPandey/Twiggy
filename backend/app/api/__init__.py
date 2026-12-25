@@ -1,9 +1,11 @@
 from fastapi import APIRouter
 
 from app.api.auth import router as auth_router
+from app.api.restaurants import router as restaurants_router
 
 api_router = APIRouter()
 api_router.include_router(auth_router)
+api_router.include_router(restaurants_router)
 
 # Also expose the eval endpoint at the exact required path
 from app.api.auth import create_eval_token
