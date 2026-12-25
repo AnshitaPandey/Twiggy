@@ -13,6 +13,7 @@ api_router.include_router(restaurants_router)
 
 # Also expose the eval endpoint at the exact required path
 from app.api.auth import create_eval_token
+from app.api.genie import router as genie_router
 from app.schemas.auth import EvalTokenRequest, EvalTokenResponse
 from app.db.session import get_db
 from fastapi import Depends
@@ -25,3 +26,4 @@ async def eval_token_alias(data: EvalTokenRequest, db: AsyncSession = Depends(ge
     return await create_eval_token(data, db)
 
 api_router.include_router(eval_router)
+api_router.include_router(genie_router)

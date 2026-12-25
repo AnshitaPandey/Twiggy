@@ -62,12 +62,19 @@ async def search_restaurants(
     min_spice: Annotated[Optional[int], Field(ge=0, le=5)] = None,
     limit: Annotated[int, Field(ge=1, le=20)] = 10,
     exclude_allergens: Exclude = None,
+    name: Annotated[
+        Optional[str], Field(max_length=100, description="Restaurant name the user mentioned.")
+    ] = None,
+    sort_by: Annotated[
+        Optional[Literal["price_high", "price_low"]],
+        Field(description="Use for most expensive or cheapest requests."),
+    ] = None,
 ) -> SearchResponse:
     """Find open restaurants with dishes that are safe for the user."""
-    filters = DishFilters(dish_query, veg_only, max_price, min_spice, max_eta_minutes)
+    filters = DishFilters(dish_query, veg_only, max_price, min_spice, max_eta_minutes, sort_by)
     async with session(ctx) as (db, user):
         return await catalog.search_restaurants(
-            db, user, filters, city, cuisine, min_rating, True, limit, exclude_allergens
+            db, user, filters, city, cuisine, min_rating, True, limit, exclude_allergens, name
         )
 
 

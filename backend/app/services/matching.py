@@ -13,6 +13,7 @@ class DishFilters:
     max_price: Optional[int] = None
     min_spice: Optional[int] = None
     max_eta_minutes: Optional[int] = None
+    sort_by: Optional[str] = None  # "price_high", "price_low", or None for rating
 
 
 def match_dishes(
@@ -41,5 +42,10 @@ def match_dishes(
         if filters.max_eta_minutes is not None and eta > filters.max_eta_minutes:
             continue
         result.append((dish, eta))
-    result.sort(key=lambda pair: (-pair[0].rating, pair[0].price, pair[0].id))
+    if filters.sort_by == "price_high":
+        result.sort(key=lambda pair: (-pair[0].price, -pair[0].rating, pair[0].id))
+    elif filters.sort_by == "price_low":
+        result.sort(key=lambda pair: (pair[0].price, -pair[0].rating, pair[0].id))
+    else:
+        result.sort(key=lambda pair: (-pair[0].rating, pair[0].price, pair[0].id))
     return result

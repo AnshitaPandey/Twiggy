@@ -26,6 +26,8 @@ async def search(
     min_spice: Optional[int] = Query(default=None, ge=0, le=5),
     open_only: bool = True,
     limit: int = Query(default=10, ge=1, le=20),
+    name: Optional[str] = Query(default=None, max_length=100),
+    sort_by: Optional[str] = Query(default=None, pattern="^(price_high|price_low)$"),
 ):
     filters = DishFilters(
         dish_query=dish_query,
@@ -33,9 +35,10 @@ async def search(
         max_price=max_price,
         min_spice=min_spice,
         max_eta_minutes=max_eta_minutes,
+        sort_by=sort_by,
     )
     return await search_restaurants(
-        db, current_user, filters, city, cuisine, min_rating, open_only, limit
+        db, current_user, filters, city, cuisine, min_rating, open_only, limit, name=name
     )
 
 

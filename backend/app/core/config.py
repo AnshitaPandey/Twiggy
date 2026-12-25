@@ -59,9 +59,20 @@ class Settings(BaseSettings):
     ORDER_SIMULATOR_ENABLED: bool = True
     ORDER_STEP_SECONDS: int = Field(default=30, ge=1)  # time spent in each status
 
-    # Gemini (for later phases)
+    # Genie language models (free tiers; caps keep usage well inside them)
     GEMINI_API_KEY: Optional[str] = None
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GROQ_API_KEY: Optional[str] = None
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
+    COHERE_API_KEY: Optional[str] = None
+    COHERE_MODEL: str = "command-a-03-2025"
+    LLM_ORDER: str = "gemini,groq,cohere"
+    GEMINI_DAILY_CAP: int = 200
+    GROQ_DAILY_CAP: int = 90
+    COHERE_DAILY_CAP: int = 30
+    COHERE_MONTHLY_CAP: int = 600
+    LLM_USAGE_FILE: str = ".llm_usage.json"
+    GENIE_MCP_URL: Optional[str] = None  # unset: call /mcp inside this app
 
     @model_validator(mode="after")
     def require_private_key(self) -> "Settings":

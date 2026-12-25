@@ -83,6 +83,7 @@ async def search_restaurants(
     open_only: bool = True,
     limit: int = 10,
     exclude_allergens: Optional[list[str]] = None,
+    name: Optional[str] = None,
 ) -> SearchResponse:
     allergens = with_extra_allergens(user.allergens, exclude_allergens)
     wanted = city or user.city
@@ -101,6 +102,9 @@ async def search_restaurants(
     )
     if cuisine:
         query = query.where(func.lower(Restaurant.cuisine) == cuisine.strip().lower())
+    wanted_name = (name or "").strip().lower()
+    if wanted_name:
+        query = query.where(func.lower(Restaurant.name).contains(wanted_name, autoescape=True))
     if min_rating is not None:
         query = query.where(Restaurant.rating >= min_rating)
     restaurants = (await db.execute(query)).scalars().all()
@@ -109,7 +113,8 @@ async def search_restaurants(
     for restaurant in restaurants:
         km = distance_km(lat, lng, restaurant.lat, restaurant.lng)
         base = _restaurant_out(restaurant, km)
-        if open_only and not base.accepting_orders:
+        # A restaurant asked for by name is reported even if closed or nothing is safe.
+        if open_only and not wanted_name and not base.accepting_orders:
             continue
         matches = match_dishes(
             restaurant.dishes,
@@ -119,18 +124,26 @@ async def search_restaurants(
             km,
             settings.DELIVERY_SPEED_KMH,
         )
-        if not matches:
+        if not matches and not wanted_name:
             continue
         results.append(
             RestaurantResult(
                 **base.model_dump(),
-                eta_minutes=min(eta for _, eta in matches),
+                eta_minutes=min(
+                    (eta for _, eta in matches),
+                    default=eta_minutes(0, km, settings.DELIVERY_SPEED_KMH),
+                ),
                 matching_dish_count=len(matches),
                 top_dishes=[_dish_out(dish, eta) for dish, eta in matches[:TOP_DISHES]],
             )
         )
 
     results.sort(key=lambda item: (-item.rating, item.eta_minutes, item.id))
+    if filters.sort_by in {"price_high", "price_low"}:
+        sign = -1 if filters.sort_by == "price_high" else 1
+        results.sort(key=lambda r: sign * r.top_dishes[0].price if r.top_dishes else 10**9)
+    if wanted_name:
+        results.sort(key=lambda item: item.name.lower() != wanted_name)  # exact name first
     results = results[:limit]
     return SearchResponse(city=wanted, count=len(results), restaurants=results)
 

@@ -1,0 +1,1 @@
+"""Genie: the chat agent. It reaches food data only through /mcp."""
