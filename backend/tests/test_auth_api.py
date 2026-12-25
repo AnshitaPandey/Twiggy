@@ -64,3 +64,11 @@ def test_duplicate_email_with_other_capitals(client: TestClient) -> None:
 def test_public_key_is_refused_in_production() -> None:
     with pytest.raises(ValueError):
         Settings(ENVIRONMENT="production", SECRET_KEY="dev-secret-key-change-in-production")
+
+
+def test_example_env_key_is_refused_in_production() -> None:
+    with pytest.raises(ValueError):
+        Settings(
+            ENVIRONMENT="production",
+            SECRET_KEY="super-secret-key-change-me-please-use-openssl-rand-hex-32",
+        )

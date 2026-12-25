@@ -28,8 +28,11 @@ TOP_DISHES = 5
 async def delivery_point(db: AsyncSession, user: User, city: str) -> tuple[float, float]:
     """The user's saved coordinates, or the city centre when browsing elsewhere."""
     address = user.address or {}
-    if city == user.city and address.get("lat") is not None and address.get("lng") is not None:
-        return float(address["lat"]), float(address["lng"])
+    if city == user.city:
+        try:
+            return float(address["lat"]), float(address["lng"])
+        except (KeyError, TypeError, ValueError):
+            pass  # no usable saved coordinates: use the city centre
     result = await db.execute(
         select(func.avg(Restaurant.lat), func.avg(Restaurant.lng)).where(Restaurant.city == city)
     )

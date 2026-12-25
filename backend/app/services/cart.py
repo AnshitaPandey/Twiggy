@@ -24,7 +24,7 @@ _BLOCK_MESSAGES = {
 }
 
 
-async def _load_cart(db: AsyncSession, user_id) -> Optional[Cart]:
+async def load_cart(db: AsyncSession, user_id) -> Optional[Cart]:
     result = await db.execute(
         select(Cart)
         .where(Cart.user_id == user_id)
@@ -36,7 +36,7 @@ async def _load_cart(db: AsyncSession, user_id) -> Optional[Cart]:
     return result.scalar_one_or_none()
 
 
-async def _lock_user(db: AsyncSession, user_id) -> None:
+async def lock_user(db: AsyncSession, user_id) -> None:
     """Make simultaneous cart changes by one user wait for each other."""
     await db.execute(select(User.id).where(User.id == user_id).with_for_update())
 
@@ -48,7 +48,7 @@ def _find_line(cart: Optional[Cart], dish_id: str) -> Optional[CartItem]:
 
 
 async def view_cart(db: AsyncSession, user: User) -> CartOut:
-    cart = await _load_cart(db, user.id)
+    cart = await load_cart(db, user.id)
     if cart is None or not cart.items:
         return CartOut()
 
@@ -106,8 +106,8 @@ async def change_item(
     replace_cart: bool = False,
 ) -> CartOut:
     dish_id = dish_id.strip().upper()
-    await _lock_user(db, user.id)
-    cart = await _load_cart(db, user.id)
+    await lock_user(db, user.id)
+    cart = await load_cart(db, user.id)
     line = _find_line(cart, dish_id)
 
     # Removing is always allowed, even if the dish or restaurant is now blocked.
@@ -171,8 +171,8 @@ async def change_item(
 
 
 async def clear_cart(db: AsyncSession, user: User) -> CartOut:
-    await _lock_user(db, user.id)
-    cart = await _load_cart(db, user.id)
+    await lock_user(db, user.id)
+    cart = await load_cart(db, user.id)
     if cart is not None:
         cart.items.clear()
     await db.commit()

@@ -28,7 +28,9 @@ class Order(Base):
     eta_minutes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     # Confirmation flow
-    confirmation_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    confirmation_id: Mapped[Optional[str]] = mapped_column(
+        String(64), nullable=True, unique=True, index=True
+    )  # one order per confirmation, enforced by the database
 
     # Snapshot of delivery address at order time
     delivery_address: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)

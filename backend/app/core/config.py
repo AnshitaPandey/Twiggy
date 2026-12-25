@@ -1,12 +1,13 @@
 from functools import lru_cache
 from typing import List, Optional
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PUBLIC_KEYS = {
     "change-me-in-production-use-openssl-rand-hex-32",
     "dev-secret-key-change-in-production",
+    "super-secret-key-change-me-please-use-openssl-rand-hex-32",
 }
 
 
@@ -56,6 +57,7 @@ class Settings(BaseSettings):
 
     # Order simulator
     ORDER_SIMULATOR_ENABLED: bool = True
+    ORDER_STEP_SECONDS: int = Field(default=30, ge=1)  # time spent in each status
 
     # Gemini (for later phases)
     GEMINI_API_KEY: Optional[str] = None
