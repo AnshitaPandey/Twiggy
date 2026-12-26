@@ -12,6 +12,7 @@ from app.core.deps import CurrentUser
 from app.core.errors import AppError
 from app.db.session import get_db
 from app.genie.agent import Session, run_turn
+from app.genie.context import right_now
 from app.genie.llm import LLMUnavailable, router_from_settings
 from app.genie.mcp_client import MCPClient
 from app.schemas.genie import ChatRequest
@@ -54,6 +55,7 @@ async def chat(
         "budget": current_user.default_budget,
     }
     await db.commit()  # release the connection before the long-running stream
+    profile["right_now"] = await right_now(profile["city"])
 
     session_id = data.session_id or uuid.uuid4().hex
     session = _sessions.setdefault((user_id, session_id), Session())
