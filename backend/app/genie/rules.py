@@ -1,5 +1,6 @@
 """Decisions made by code, not by the model. No third-party imports, so easy to test."""
 import re
+import unicodedata
 from typing import Any, Optional
 
 from app.core.catalog import normalize_allergens
@@ -182,3 +183,12 @@ def adapt_messages(messages: list[dict], provider: str) -> list[dict]:
             calls.append(call)
         adapted.append({**message, "tool_calls": calls})
     return adapted
+
+
+def _other_script(text: str) -> bool:
+    return any(c.isalpha() and not unicodedata.name(c, "").startswith("LATIN") for c in text)
+
+
+def wrong_script(reply: str, message: str) -> bool:
+    """True if the reply uses, say, Devanagari although the user's message did not."""
+    return _other_script(reply) and not _other_script(message)

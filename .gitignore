@@ -6,3 +6,5 @@ __pycache__/
 node_modules/
 .pytest_cache/
 .llm_usage.json
+apply_fixes.py
+apply_language_fix.py

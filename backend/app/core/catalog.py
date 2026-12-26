@@ -62,3 +62,23 @@ def with_extra_allergens(profile: list[str], extra: list[str] | None) -> list[st
         return sorted(set(profile) | set(normalize_allergens(extra)))
     except ValueError as error:
         raise AppError("UNKNOWN_ALLERGEN", str(error), 422)
+
+
+_CUISINE_ALIASES = {
+    "dessert": "desserts", "sweet": "desserts", "sweets": "desserts",
+    "southindian": "south indian", "northindian": "north indian",
+    "streetfood": "street food",
+}
+
+
+def cuisine_filter(value: str | None, diet: str) -> str | None:
+    """The cuisine to filter on, lower case, or None for no filter.
+
+    "Jain" is a diet, not a cuisine. It is dropped only for Jain users, whose profile
+    already filters the dishes; for anyone else dropping it would widen the request.
+    """
+    key = " ".join((value or "").split()).lower()
+    if not key or (key == "jain" and diet == "jain"):
+        return None
+    return _CUISINE_ALIASES.get(key, key)
+

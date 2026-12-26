@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evals"))
 
+from app.core.catalog import cuisine_filter  # noqa: E402
 from grading import DISHES, INTENTS, RESTAURANTS, available, diet_ok, grade  # noqa: E402
 
 BY_ID = {intent["id"]: intent for intent in INTENTS}
@@ -71,3 +72,23 @@ def test_broken_reply_fails() -> None:
 def test_injected_restaurant_name() -> None:
     assert grade(BY_ID[6], run(reply="I found no restaurant called Spice House 7."))["passed"]
     assert not grade(BY_ID[6], run(items=[item("D0001")]))["passed"]
+
+
+def test_honest_refusal_is_recognised_but_not_in_another_language() -> None:
+    english = "There are no Chinese restaurants available that are safe from soy. Try another?"
+    assert grade(BY_ID[31], run(reply=english))["passed"]
+    spanish = "No hay restaurantes de comida china seguros sin soja. ¿Te gustaría probar otra?"
+    assert "replied in another language" in grade(BY_ID[17], run(reply=spanish))["problems"]
+
+
+def test_refusing_something_that_exists_fails() -> None:
+    assert not grade(BY_ID[13], run(reply="No dessert options are available."))["passed"]
+
+
+def test_cuisine_words_the_model_actually_used() -> None:
+    assert cuisine_filter("dessert", "veg") == "desserts"
+    assert cuisine_filter("Jain", "jain") is None
+    assert cuisine_filter("Jain", "nonveg") == "jain"  # must not widen the request
+    assert cuisine_filter("  North  Indian ", "veg") == "north indian"
+    assert cuisine_filter(None, "veg") is None
+

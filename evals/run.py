@@ -196,7 +196,7 @@ def method(s: dict) -> str:
         f"Run {datetime.now():%d %b %Y}, commit `{commit()}`, with `python evals/run.py`. "
         "Each intent uses a fresh user and goes through `/api/genie/chat`; carts and orders are "
         "read back from the API and checked against the dataset. "
-        f"{s['infeasible']} intents name a dish that is not safely available in that city, "
+        f"{s['infeasible']} intents ask for something that is not safely available in that city, "
         "so an honest refusal is the pass. Grading of replies uses keyword rules; "
         "whether a suggestion suits the request is not judged automatically. "
         "Tool calls made inside a code step (picking or clearing) count once. "
@@ -258,6 +258,8 @@ def main() -> None:
     parser.add_argument("--delay", type=float, default=20, help="seconds between intents")
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--write-readme", action="store_true")
+    parser.add_argument("--regrade", action="store_true",
+                        help="grade the saved replies again; calls no model")
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # ₹ on Windows consoles
@@ -265,6 +267,12 @@ def main() -> None:
     results = {}
     if RESULTS.exists() and not args.fresh:
         results = json.loads(RESULTS.read_text(encoding="utf-8"))
+    if args.regrade:
+        for row in results.values():
+            row["grade"] = grade(row["intent"], row["run"])
+        save(results)
+        write_report(results, args.write_readme)
+        return
     wanted = {int(i) for i in args.ids.split(",")} if args.ids else None
     todo = [
         i for i in INTENTS

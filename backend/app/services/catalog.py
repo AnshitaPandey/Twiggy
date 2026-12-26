@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.catalog import normalize_city, with_extra_allergens
+from app.core.catalog import cuisine_filter, normalize_city, with_extra_allergens
 from app.core.config import settings
 from app.core.errors import AppError
 from app.guardrails.availability import accepting_orders
@@ -100,8 +100,9 @@ async def search_restaurants(
         .where(Restaurant.city == wanted)
         .options(selectinload(Restaurant.dishes))
     )
+    cuisine = cuisine_filter(cuisine, user.diet)
     if cuisine:
-        query = query.where(func.lower(Restaurant.cuisine) == cuisine.strip().lower())
+        query = query.where(func.lower(Restaurant.cuisine) == cuisine)
     wanted_name = (name or "").strip().lower()
     if wanted_name:
         query = query.where(func.lower(Restaurant.name).contains(wanted_name, autoescape=True))

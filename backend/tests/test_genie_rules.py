@@ -233,3 +233,20 @@ def test_pick_dishes_says_when_fewer_exist() -> None:
     events = turn(session, "clear the cart and order 10 different dishes", PickLLM(), tools)
     assert events[-1]["text"].startswith("Only 2 different safe dishes")
     assert not placed(tools)
+
+
+def test_reply_in_a_script_the_user_did_not_use_is_rewritten() -> None:
+    class Hindi:
+        def __init__(self, replies: list[str]) -> None:
+            self.replies = replies
+
+        async def chat(self, messages: list[dict], tools: list[dict]) -> tuple[dict, str]:
+            return {"role": "assistant", "content": self.replies.pop(0)}, "groq"
+
+    hindi = "\u0915\u094d\u092f\u093e \u091a\u093e\u0939\u093f\u090f?"
+    events = turn(Session(), "jain food", Hindi([hindi, "Which dish?"]), FakeTools())
+    assert events[-1]["text"] == "Which dish?"
+    events = turn(Session(), "jain food", Hindi([hindi, hindi]), FakeTools())
+    assert events[-1]["text"].startswith("Sorry")
+    events = turn(Session(), hindi, Hindi([hindi]), FakeTools())
+    assert events[-1]["text"] == hindi
