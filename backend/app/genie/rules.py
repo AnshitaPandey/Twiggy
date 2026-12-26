@@ -9,13 +9,28 @@ _YES = {
     "yes", "y", "yes please", "yeah", "yep", "confirm", "confirmed", "yes confirm",
     "go ahead", "yes go ahead", "place it", "yes place it", "place order",
     "place the order", "yes place the order", "haan", "haan kar do",
+    "haan ji", "ji haan", "kar do", "order kar do", "haan order kar do", "confirm karo",
 }
-_NO = {"no", "n", "nope", "no thanks", "dont", "don't", "stop", "not now", "nahi"}
+_NO = {"no", "n", "nope", "no thanks", "dont", "don't", "stop", "not now", "nahi",
+       "nahin", "mat karo", "rehne do", "nahi chahiye"}
 
 _ALLERGEN_WORDS = (
     r"tree[ _-]?nuts?|groundnuts?|peanuts?|nuts?|dairy|milk|lactose|gluten|wheat|"
-    r"soya?|eggs?|shellfish|shrimp|prawns?"
+    r"soya?|eggs?|shellfish|shrimp|prawns?|"
+    r"doodh|dudh|and[ae]|gehun|gehoon|gehu|mo?o?ng ?pha?li|mungfali|moongfali|kaju|badam|akhrot|pista|jhee?nga"
 )
+
+# Hindi food words, mapped to the English names the allergen list understands.
+_HINDI = {
+    "doodh": "dairy", "dudh": "dairy", "anda": "egg", "ande": "egg",
+    "gehu": "gluten", "gehun": "gluten", "gehoon": "gluten",
+    "kaju": "tree_nut", "badam": "tree_nut", "akhrot": "tree_nut", "pista": "tree_nut",
+    "jhinga": "shellfish", "jheenga": "shellfish",
+}
+_DEVANAGARI = {
+    "मूंगफली": "peanut", "दूध": "dairy", "अंडा": "egg", "अंडे": "egg", "गेहूं": "gluten",
+    "काजू": "tree_nut", "बादाम": "tree_nut", "झींगा": "shellfish", "सोया": "soy",
+}
 
 
 def _plain(text: str) -> str:
@@ -34,7 +49,7 @@ def is_no(text: str) -> bool:
 def mentioned_allergens(text: str) -> list[str]:
     """Allergies named in chat. Errs towards blocking too much rather than too little."""
     lowered = text.lower()
-    if "allerg" in lowered:
+    if "allerg" in lowered or "alerji" in lowered:
         words = re.findall(rf"\b(?:{_ALLERGEN_WORDS})\b", lowered)
     else:
         words = []
@@ -42,8 +57,16 @@ def mentioned_allergens(text: str) -> list[str]:
         for match in re.finditer(rf"\b(?:no|without|avoid)\s+({listed})\b", lowered):
             words += re.findall(rf"\b(?:{_ALLERGEN_WORDS})\b", match.group(1))
         words += re.findall(rf"\b({_ALLERGEN_WORDS})[ -]free\b", lowered)
+        # Hinglish: "bina doodh", "peanut nahi chahiye", "kaju mat dalna", "anda ke bina"
+        words += re.findall(rf"\bbina\s+({_ALLERGEN_WORDS})\b", lowered)
+        words += re.findall(rf"\b({_ALLERGEN_WORDS})\s+(?:nahi|nahin|mat|ke bina)\b", lowered)
     found: set[str] = set()
+    if any(cue in text for cue in ("एलर्जी", "बिना", "नहीं", "मत")):
+        words += [english for hindi, english in _DEVANAGARI.items() if hindi in text]
     for word in words:
+        if word.replace(" ", "").endswith(("phali", "phli", "fali")):
+            word = "peanut"
+        word = _HINDI.get(word, word)
         key = re.sub(r"[ _-]+", "_", word)
         if key.replace("_", "") == "treenuts" or key == "tree_nuts":
             key = "tree_nut"
@@ -57,12 +80,16 @@ def spending_limit(text: str) -> Optional[int]:
         r"(?:under|below|less than|within|max(?:imum)?|budget(?: of| is)?)\s*"
         r"(?:₹|rs\.?|inr)?\s*(\d{2,5})(?!\d|\s*(?:min|mins|minutes|km))",
         text.lower(),
+    ) or re.search(  # Hinglish: "300 ke andar", "250 rupaye se kam", "400 tak"
+        r"(?<!\d)(\d{2,5})\s*(?:₹|rs\.?|rupees?|rupaye|rupay)?\s*"
+        r"(?:ke andar|ke under|ke niche|ke neeche|se kam|tak)\b",
+        text.lower(),
     )
     return int(match.group(1)) if match else None
 
 
 def wants_vegetarian(text: str) -> bool:
-    return bool(re.search(r"(?<!non[ -])\b(?:vegetarian|veg)\b", text.lower()))
+    return bool(re.search(r"(?<!non[ -])\b(?:vegetarian|veg|shakahari)\b", text.lower()))
 
 
 _CLEAR_REQUEST = re.compile(
@@ -84,7 +111,7 @@ def split_clear_request(message: str) -> tuple[bool, str]:
 
 def may_clear_cart(message: str, previous_reply: str) -> bool:
     """Emptying the cart needs the user to ask, or to say yes to being asked."""
-    if re.search(r"\b(clear|empty|start over|remove (all|everything)|replace)\b", message.lower()):
+    if re.search(r"\b(clear|empty|start over|remove (all|everything)|replace|khali)\b", message.lower()):
         return True
     asked = "?" in previous_reply and re.search(r"\b(clear|empty|replace)\b", previous_reply.lower())
     return bool(asked) and is_yes(message)
@@ -161,7 +188,7 @@ def preview_message(p: dict, avoiding: tuple = ()) -> str:
     lines.append(f"Total ₹{p['total']}, arriving in about {p['eta_minutes']} minutes.")
     lines.append(f"Deliver to: {address.get('line1', 'city centre (no street address saved)')}, {address.get('city', '')}")
     lines += [f"Note: {w}" for w in p.get("warnings", [])]
-    lines.append("Reply yes to place this order, or tell me what to change.")
+    lines.append("Reply yes (or haan) to place this order, or tell me what to change.")
     return "\n".join(lines)
 
 

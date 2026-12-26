@@ -2,6 +2,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Login from "./Login";
 import Profile from "./Profile";
+import { speak, useVoice } from "./useVoice";
 import { ApiError, Cart, ChatEvent, Order, request, streamChat } from "../lib/api";
 
 type Entry = { kind: "you" | "genie" | "tool" | "error"; text: string };
@@ -25,6 +26,9 @@ export default function Home() {
   const [chats, setChats] = useState<Chat[]>([]);
   const [current, setCurrent] = useState(0);
   const session = useRef<string | null>(null);
+  const [readAloud, setReadAloud] = useState(false);
+  const aloud = useRef(false); // read inside a stream that started earlier
+  const voice = useVoice((heard) => setText(heard.slice(0, 500)));
   const end = useRef<HTMLDivElement>(null);
 
   const logout = useCallback(() => {
@@ -99,12 +103,16 @@ export default function Home() {
       refresh();
     } else if (e.type === "preview") setPending(true);
     else if (e.type === "order") setPending(false);
-    else if (e.type === "message") add("genie", e.text!);
+    else if (e.type === "message") {
+      add("genie", e.text!);
+      if (aloud.current) speak(e.text!);
+    }
     else if (e.type === "error") add("error", e.message!);
   }
 
   async function send(message: string) {
     if (!token || busy || !message.trim()) return;
+    voice.stop();
     setBusy(true);
     setText("");
     add("you", message);
@@ -204,8 +212,19 @@ export default function Home() {
         </div>
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); send(text); }}>
           <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="What would you like to eat?" aria-label="Message" />
+          {voice.supported && (
+            <button type="button" className={voice.listening ? "" : "quiet"} onClick={voice.toggle}
+              aria-label={voice.listening ? "Stop listening" : "Speak your message"}>
+              {voice.listening ? "⏹" : "🎤"}
+            </button>
+          )}
+          <button type="button" className="quiet" aria-pressed={readAloud} aria-label="Read replies aloud"
+            onClick={() => { aloud.current = !readAloud; setReadAloud(!readAloud); window.speechSynthesis?.cancel(); }}>
+            {readAloud ? "🔊" : "🔇"}
+          </button>
           <button disabled={busy}>Send</button>
         </form>
+        {voice.problem && <p className="warn">{voice.problem}</p>}
       </section>
 
       <aside>

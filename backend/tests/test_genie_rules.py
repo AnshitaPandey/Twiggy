@@ -250,3 +250,25 @@ def test_reply_in_a_script_the_user_did_not_use_is_rewritten() -> None:
     assert events[-1]["text"].startswith("Sorry")
     events = turn(Session(), hindi, Hindi([hindi]), FakeTools())
     assert events[-1]["text"] == hindi
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("mujhe peanut se allergy hai", ["peanut"]),
+    ("bina doodh ke kuch", ["dairy"]),
+    ("moongphali nahi chahiye", ["peanut"]),
+    ("kaju mat dalna", ["tree_nut"]),
+    ("anda ke bina cake", ["egg"]),
+    ("मुझे दूध से एलर्जी है", ["dairy"]),
+    ("nahi, peanut chikki chahiye", []),
+    ("anda curry khilao", []),
+])
+def test_hinglish_allergies(text: str, expected: list) -> None:
+    assert rules.mentioned_allergens(text) == expected
+
+
+def test_hinglish_limits_and_answers() -> None:
+    assert rules.spending_limit("300 ke andar kuch teekha") == 300
+    assert rules.spending_limit("250 rupaye se kam") == 250
+    assert rules.spending_limit("30 minute tak aa jaye") is None
+    assert rules.is_yes("haan ji") and rules.is_yes("order kar do")
+    assert rules.is_no("rehne do") and not rules.is_yes("haan par ek aur add karo")

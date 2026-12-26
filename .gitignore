@@ -8,3 +8,4 @@ node_modules/
 .llm_usage.json
 apply_fixes.py
 apply_language_fix.py
+apply_bonus1.py

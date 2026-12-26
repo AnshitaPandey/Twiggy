@@ -12,6 +12,7 @@ HIDDEN_TOOLS = {"place_order"}  # only code may place an order
 TAKES_ALLERGENS = {"search_restaurants", "get_menu", "add_to_cart", "preview_order"}
 
 SYSTEM = """You are Genie, Twiggy's food ordering assistant. Reply briefly. Answer English in English and Hinglish in Hinglish. Use Devanagari only if the user did.
+- Hinglish words: sasta = cheap, mehenga = expensive, teekha = spicy, meetha = dessert, jaldi = fast, halka = light, ke andar = under, bina = without. Tool arguments stay in English.
 - Use tools for every fact. Never invent restaurants, dishes, ids, prices or ETAs.
 - Cuisines are exactly: Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food. Jain and vegetarian are diets, already applied from the profile.
 - Whenever you suggest a dish, give its name, restaurant and price in ₹.
