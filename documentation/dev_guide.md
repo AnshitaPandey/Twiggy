@@ -1,41 +1,45 @@
 # Development Guide
 
-These commands are derived from the repository files and have not been run during this review. Shell: PowerShell, from the repo root.
+Shell: PowerShell, from the repo root.
 
 ## Prerequisites
-Python 3.12, Docker Desktop, Git.
+Python 3.12 recommended (3.11.6 also passes the tests), Docker Desktop, Node 20.9+, Git.
 
-## Local setup
+## Backend
 ```powershell
 docker compose up -d postgres
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item ..\.env.example .env   # skip if backend\.env already exists
-alembic upgrade head             # must run before seeding
-python -m scripts.seed           # expect 120 restaurants, 3000 dishes
+alembic upgrade head
+python -m scripts.seed
 uvicorn app.main:app --reload
 ```
-`backend/.env` must point at port 5433 (the host port in Compose). Settings are read from the directory you run in.
+Seed should report 120 restaurants and 3,000 dishes.
 
-## Check it
+## Environment (`backend/.env`, never committed)
+`ENVIRONMENT=development`, `DATABASE_URL` and `DATABASE_URL_SYNC` on port 5433, `SECRET_KEY`, and optionally `GEMINI_API_KEY`, `GROQ_API_KEY`, `COHERE_API_KEY`, `LLM_ORDER`. Restart after editing.
+
+Docker Compose's backend reads `.env.example`, whose empty keys override `backend/.env`. Run Genie directly, not in that container.
+
+## Web app
 ```powershell
-Invoke-RestMethod http://localhost:8000/health
-Invoke-RestMethod -Method Post http://localhost:8000/api/eval/token -ContentType application/json -Body '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+cd frontend
+npm install
+npm run dev
 ```
-API docs: http://localhost:8000/docs
+Open http://localhost:3000 with the backend running.
 
-## Known limits
-- Seeding inside the backend container crashes (issue 6). Seed from your machine.
-- If `alembic upgrade` says a table already exists, the seed ran first. On a throwaway database only, `docker compose down -v` deletes all data so you can start again.
-- There are no tests yet.
+## Tests and chat
+```powershell
+cd backend
+pytest -q --tb=short     # needs Postgres, migrated and seeded; uses no LLM quota
+python -m scripts.chat   # uses LLM quota
+```
 
 ## Working rules
-- Business rules go in `services/` and `guardrails/`, never in routes, tools or prompts.
-- Every schema change needs an Alembic revision.
-- Never commit `.env`.
-- Update IMPLEMENTATION_STATUS.md after each change.
-
-## Handing over to another AI assistant
-Give it PROJECT_PLAN.md, IMPLEMENTATION_STATUS.md, ARCHITECTURE.md, LLD.md and the current code (without `.env`).
+- Business rules go in `services/` and `guardrails/`.
+- Schema changes need an Alembic revision.
+- Update `implementation_status.md` after each change.
+- To hand over to another assistant, share this folder and the code without `.env`.

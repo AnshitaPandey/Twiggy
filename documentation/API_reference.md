@@ -1,33 +1,34 @@
 # API Reference
 
-Base URL (local): `http://localhost:8000`. Taken from the code; not exercised live.
+Base URL (local): `http://localhost:8000`. Interactive docs: `/docs`.
 
-Errors: `{"detail": ...}`. Validation errors are 422. Protected routes need `Authorization: Bearer <access token>` and return 401 otherwise.
+Protected routes need `Authorization: Bearer <access token>`. Business errors are `{code, message, details}`; auth errors are `{detail}`; validation errors are 422.
 
-## Built
+## Public
 
-| Method and path | Auth | Request | Response |
-|---|---|---|---|
-| GET `/`, GET `/health` | no | none | service info |
-| POST `/api/auth/signup` | no | email, password (min 6), name?, diet (default veg), allergens[], default_budget?, city?, address? | 201 Token; 400 if email exists |
-| POST `/api/auth/login` | no | email, password | Token; 401 |
-| POST `/api/auth/refresh?refresh_token=...` | no | query parameter | Token; 401 |
-| GET `/api/auth/me` | yes | none | UserOut |
-| PATCH `/api/auth/me` | yes | any of name, diet, allergens, default_budget, city, address | UserOut |
-| POST `/api/eval/token` | no | diet, allergens, city, budget, name? | token, user_id, profile |
-| POST `/api/auth/eval/token` | no | same as above | same (duplicate path) |
+| Method and path | Request | Response |
+|---|---|---|
+| GET `/`, `/health` | none | service info |
+| POST `/api/auth/signup` | email, password (6 to 72), name?, diet?, allergens?, default_budget?, city?, address? | 201 tokens |
+| POST `/api/auth/login` | email, password | tokens |
+| POST `/api/auth/refresh?refresh_token=` | query parameter | tokens |
+| POST `/api/eval/token` (also `/api/auth/eval/token`) | diet, allergens, city, budget, name? | token, user_id, profile |
 
-**Token:** `access_token`, `refresh_token`, `token_type`.
-**UserOut:** `id, email, name, diet, allergens, default_budget, city, address, is_eval_user`.
-**diet:** `veg`, `nonveg`, `jain`, `eggetarian`.
+## Protected
 
-## Planned
-
-| Method and path | Purpose |
-|---|---|
-| GET `/api/restaurants`, `/api/restaurants/{id}/menu` | discovery |
-| GET `/api/cart`; POST `/api/cart/items`; PATCH, DELETE `/api/cart/items/{dish_id}` | cart |
-| POST `/api/orders/preview`, `/api/orders` | preview and place |
-| GET `/api/orders`, `/api/orders/{id}`; POST `/{id}/cancel` | history, tracking, cancel |
-| GET `/api/orders/{id}/events` | live status (SSE) |
-| POST `/api/genie/chat` | streaming chat |
+| Method and path | Request | Response |
+|---|---|---|
+| GET, PATCH `/api/auth/me` | profile fields | user |
+| GET `/api/restaurants` | city, cuisine, name, dish_query, veg_only, max_price, min_rating, max_eta_minutes, min_spice, sort_by (price_high, price_low), open_only, limit (1 to 20) | restaurants with safe dishes |
+| GET `/api/restaurants/{id}/menu` | include_unsafe? | restaurant and dishes |
+| GET `/api/cart` | | cart |
+| POST `/api/cart/items` | dish_id, quantity, mode (add, set), replace_cart | cart |
+| PATCH `/api/cart/items/{dish_id}` | quantity (0 removes) | cart |
+| DELETE `/api/cart/items/{dish_id}`, `/api/cart` | | cart |
+| POST `/api/orders/preview` | max_total?, exclude_allergens? | preview with confirmation_id |
+| POST `/api/orders` | confirmation_id, confirm_high_value | 201 order |
+| GET `/api/orders` | limit (1 to 50) | orders |
+| GET `/api/orders/latest`, `/{id}` | | order with timeline |
+| POST `/api/orders/{id}/cancel` | | order |
+| POST `/api/genie/chat` | message (max 500), session_id? | SSE stream |
+| GET `/api/genie/status` | | provider usage |
