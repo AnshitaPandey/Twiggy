@@ -2,7 +2,13 @@
 
 AI food ordering: a commerce backend, an MCP server, the Genie chat agent and a web app.
 
-**Current state:** backend, guardrails, MCP server and Genie are built. The web app is being integrated. Evals and deployment are not done.
+
+## Live demo
+- Web app: https://twiggy-ecru.vercel.app
+- Backend: https://twiggy-backend-xspo.onrender.com
+- MCP server: `https://twiggy-backend-xspo.onrender.com/mcp` (bearer token from `POST /api/eval/token`)
+
+**Current state:** backend, guardrails, MCP server, Genie, web app, evals and deployment are done. Bonus features are not built yet.
 
 ## Quick start
 See the [development guide](documentation/dev_guide.md).
