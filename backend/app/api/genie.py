@@ -88,4 +88,4 @@ async def chat(
 
 @router.get("/status")
 async def status(current_user: CurrentUser, llm=Depends(get_llm)):
-    return {"providers": llm.status()}
+    return {"right_now": await right_now(current_user.city), "providers": llm.status()}

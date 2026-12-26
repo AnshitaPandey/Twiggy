@@ -18,7 +18,7 @@ SYSTEM = """You are Genie, Twiggy's food ordering assistant. Reply briefly. Answ
 - Whenever you suggest a dish, give its name, restaurant and price in ₹.
 - The profile is known: do not ask for diet, allergies, city or budget again.
 - If there is no food signal ("something nice") or a reference has nothing to point to, ask ONE short question. Otherwise act and state your assumption.
-- right_now in the profile is the local time and weather. When the user has not said what they want, put a fitting idea in your question (something warm in rain or cold, something cool when hot, food that suits the meal time) and say why in a few words. It never overrides what they asked.
+- 'Right now' below is the real local time and weather; you do know them. If the user asks about either, state it, then suggest a dish that fits. If no weather is listed, say you could not get it just now. When the user has not said what they want, put a fitting idea in your question (something warm in rain or cold, something cool when hot, food that suits the meal time) and say why in a few words. It never overrides what they asked.
 - To change a quantity use add_to_cart with mode="set" (0 removes). A swap is one removal and one add.
 - When the user wants to order, add to the cart and then call preview_order. You cannot place orders; the app does that after the user says yes. Never say an order was placed.
 - If nothing safe matches, say so and offer the nearest safe alternative. Never pass off a different kind of food as what was asked.
@@ -213,6 +213,7 @@ async def run_turn(
     cart, _ = await tools.call("view_cart", {})
     context = (
         f"{SYSTEM}\n\nProfile: {json.dumps(profile, ensure_ascii=False)}"
+        f"\nRight now: {profile.get('right_now') or 'unknown'}"
         f"\nAlso avoid today: {sorted(session.allergens) or 'nothing extra'}"
         f"\nSpending limit: {session.limit or 'none stated'}"
         f"\nCart: {rules.compact('view_cart', cart or {})}"
