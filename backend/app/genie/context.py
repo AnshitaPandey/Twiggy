@@ -42,7 +42,7 @@ def describe_weather(current: dict) -> str:
 async def _fetch(lat: float, lng: float) -> dict:
     import httpx
 
-    async with httpx.AsyncClient(timeout=3) as client:
+    async with httpx.AsyncClient(timeout=5) as client:
         response = await client.get(URL, params={
             "latitude": lat, "longitude": lng, "current": "temperature_2m,precipitation",
         })
@@ -57,10 +57,11 @@ async def right_now(city: str, fetch: Fetch = _fetch, now: Optional[datetime] = 
     if city not in CITIES:
         return line
     saved_at, weather = _cache.get(city, (0.0, ""))
-    if not saved_at or time.monotonic() - saved_at > 1800:
+    if not saved_at or time.monotonic() - saved_at > (1800 if weather else 120):
         try:
             weather = describe_weather(await fetch(*CITIES[city]))
-        except Exception:  # a weather outage must never stop an order
+        except Exception as error:  # a weather outage must never stop an order
+            print(f"Weather failed for {city}: {type(error).__name__}: {str(error)[:200]}", flush=True)
             weather = ""
         _cache[city] = (time.monotonic(), weather)
     return f"{line}, weather {weather}" if weather else line
