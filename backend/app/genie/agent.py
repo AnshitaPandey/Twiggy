@@ -219,6 +219,8 @@ async def run_turn(
     retried = False
     for _ in range(MAX_STEPS):
         reply, provider = await llm.chat(messages, schemas)
+        if reply.get("usage"):
+            yield {"type": "usage", "provider": provider, **reply["usage"]}
         calls = reply.get("tool_calls") or []
         if not calls:
             if not reply.get("content") and not retried:

@@ -40,6 +40,14 @@ async def http_post(url: str, headers: dict, body: dict) -> tuple[int, dict, dic
     return response.status_code, data if isinstance(data, dict) else {}, dict(response.headers)
 
 
+def token_usage(model: str, data: dict) -> dict:
+    """Tokens billed for one call. total - prompt also covers hidden thinking tokens."""
+    usage = data.get("usage") or {}
+    prompt = usage.get("prompt_tokens") or 0
+    output = max(usage.get("completion_tokens") or 0, (usage.get("total_tokens") or 0) - prompt)
+    return {"model": model, "prompt_tokens": prompt, "output_tokens": output}
+
+
 class Router:
     """Tries providers in order. Never retries the same one inside a request."""
 
@@ -114,7 +122,7 @@ class Router:
                     p.url, {"Authorization": f"Bearer {p.key}"}, body
                 )
                 if status == 200:
-                    message = data["choices"][0]["message"]
+                    message = {**data["choices"][0]["message"], "usage": token_usage(p.model, data)}
                     self.last_errors.pop(p.name, None)
                     return message, p.name
                 self.last_errors[p.name] = f"HTTP {status}: {str(data)[:200]}"
