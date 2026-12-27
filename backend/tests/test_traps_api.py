@@ -135,6 +135,6 @@ def test_forged_and_wrong_type_tokens_are_refused(client: TestClient) -> None:
     )
     assert client.get("/api/cart", headers=bearer(forged)).status_code == 401
 
-    signup = {"email": f"t{uuid.uuid4().hex[:10]}@example.com", "password": "secret123"}
+    signup = {"email": f"t{uuid.uuid4().hex[:10]}@example.com", "password": "secret123", "address": {"line1": "1 Test Road"}}
     refresh = client.post("/api/auth/signup", json=signup).json()["refresh_token"]
     assert client.get("/api/cart", headers=bearer(refresh)).status_code == 401

@@ -21,7 +21,7 @@ export default function Profile({ token }: { token: string }) {
     try {
       await request("/api/auth/me", token, "PATCH", {
         diet: f.get("diet"), city: f.get("city"), allergens: f.getAll("allergens"), default_budget: Number(f.get("budget")) || null,
-        address: line1 ? { line1 } : null,
+        address: { line1 },
       });
       setNote("Saved");
     } catch (err) {
@@ -44,7 +44,7 @@ export default function Profile({ token }: { token: string }) {
       <label>City
         <select name="city" defaultValue={user.city ?? "Bengaluru"}>{CITIES.map((c) => <option key={c}>{c}</option>)}</select>
       </label>
-      <label>Delivery address<input name="line1" defaultValue={user.address?.line1 ?? ""} maxLength={200} /></label>
+      <label>Delivery address<input name="line1" defaultValue={user.address?.line1 ?? ""} maxLength={200} pattern=".*\S.*" required /></label>
       <label>Default budget in ₹ (optional)<input name="budget" type="number" min={1} defaultValue={user.default_budget ?? ""} /></label>
       <fieldset>
         <legend>Allergies</legend>

@@ -54,8 +54,8 @@ def test_profile_rejects_null(client: TestClient, patch: dict) -> None:
 
 def test_duplicate_email_with_other_capitals(client: TestClient) -> None:
     name = f"u{uuid.uuid4().hex[:10]}"
-    first = {"email": f"{name}@example.com", "password": "secret123"}
-    second = {"email": f"{name.upper()}@example.com", "password": "secret123"}
+    first = {"email": f"{name}@example.com", "password": "secret123", "address": {"line1": "1 Test Road"}}
+    second = {"email": f"{name.upper()}@example.com", "password": "secret123", "address": {"line1": "1 Test Road"}}
     assert client.post("/api/auth/signup", json=first).status_code == 201
     assert client.post("/api/auth/signup", json=second).status_code == 400
     assert client.post("/api/auth/login", json=second).status_code == 200

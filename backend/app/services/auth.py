@@ -45,7 +45,7 @@ async def create_user(db: AsyncSession, data: UserSignup) -> User:
         allergens=data.allergens,
         default_budget=data.default_budget,
         city=data.city,
-        address=data.address,
+        address=await _with_coords(db, data.address, data.city or "Bengaluru"),
         is_eval_user=False,
     )
     db.add(user)
@@ -72,6 +72,9 @@ async def update_user(db: AsyncSession, user: User, data: UserUpdate) -> User:
     city_changed = "city" in update_data and update_data["city"] != user.city
     if city_changed and "address" not in update_data:
         update_data["address"] = None
+    if update_data.get("address"):
+        city = update_data.get("city") or user.city or "Bengaluru"
+        update_data["address"] = await _with_coords(db, update_data["address"], city)
     for field, value in update_data.items():
         setattr(user, field, value)
     return await _save(db, user)
@@ -87,6 +90,11 @@ async def _city_address(db: AsyncSession, city: str) -> dict:
     if lat is not None and lng is not None:
         address.update(lat=round(float(lat), 6), lng=round(float(lng), 6))
     return address
+
+
+async def _with_coords(db: AsyncSession, address: dict, city: str) -> dict:
+    """Keep the typed address; use the city centre when no coordinates are given."""
+    return {**await _city_address(db, city), **address, "city": city}
 
 
 async def create_eval_user(db: AsyncSession, data: EvalTokenRequest) -> User:

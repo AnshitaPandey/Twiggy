@@ -8,6 +8,13 @@ from app.core.catalog import normalize_allergens, normalize_city
 DIET_PATTERN = "^(veg|nonveg|jain|eggetarian)$"
 
 
+def _street_address(value: Optional[dict]) -> dict:
+    line1 = str((value or {}).get("line1") or "").strip()
+    if not line1 or len(line1) > 200:
+        raise ValueError("a delivery address of 1 to 200 characters is required")
+    return {**value, "line1": line1}
+
+
 class Token(BaseModel):
     access_token: str
     refresh_token: str
@@ -27,7 +34,12 @@ class UserSignup(BaseModel):
     allergens: List[str] = Field(default_factory=list)
     default_budget: Optional[int] = Field(default=None, ge=0)
     city: Optional[str] = None
-    address: Optional[dict] = None
+    address: dict
+
+    @field_validator("address")
+    @classmethod
+    def check_address(cls, value: dict) -> dict:
+        return _street_address(value)
 
     @field_validator("email")
     @classmethod
@@ -59,6 +71,11 @@ class UserUpdate(BaseModel):
     address: Optional[dict] = None
 
     # Validators skip omitted fields, so these only reject an explicit null.
+    @field_validator("address")
+    @classmethod
+    def check_address(cls, value: Optional[dict]) -> dict:
+        return _street_address(value)
+
     @field_validator("diet")
     @classmethod
     def diet_not_null(cls, value: Optional[str]) -> str:

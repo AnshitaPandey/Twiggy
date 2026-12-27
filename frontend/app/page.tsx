@@ -1,5 +1,6 @@
 "use client";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Genie, Icon } from "./Art";
 import Login from "./Login";
 import Profile from "./Profile";
 import { speak, useVoice } from "./useVoice";
@@ -19,6 +20,7 @@ export default function Home() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<Cart | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [tab, setTab] = useState<"chat" | "orders" | "profile">("chat");
@@ -161,19 +163,23 @@ export default function Home() {
   return (
     <div className="app">
       <nav>
-        <h1>Twiggy<span>Genie</span></h1>
-        <button onClick={() => openChat(chats.length)} disabled={busy}>＋ New chat</button>
-        {(["chat", "orders", "profile"] as const).map((t) => (
+        <Genie />
+        <h1 className="brand">Twiggy <span>Genie</span></h1>
+        <button className="new" onClick={() => openChat(chats.length)} disabled={busy}>+ New Chat</button>
+        {([["chat", "Chat"], ["orders", "My Orders"], ["profile", "Profile"]] as const).map(([t, name]) => (
           <button key={t} className={tab === t ? "nav on" : "nav"} onClick={() => setTab(t)}>
-            {t === "chat" ? "💬 Chat" : t === "orders" ? "🛵 My orders" : "👤 Profile"}
+            <Icon name={t === "profile" ? "user" : t} />{name}
           </button>
         ))}
+        {chats.length > 0 && <h2>✦ Recent chats</h2>}
         <div className="history">
           {chats.map((c, i) => (
-            <button key={i} disabled={busy} className={i === current ? "nav on" : "nav"} onClick={() => openChat(i)}>{c?.title}</button>
+            <button key={i} disabled={busy} className={i === current ? "recent on" : "recent"} onClick={() => openChat(i)}>
+              <span>{c?.title}</span>›
+            </button>
           )).reverse()}
         </div>
-        <button className="nav out" onClick={logout}>Log out</button>
+        <button className="nav out" onClick={logout}><Icon name="logout" />Log out</button>
       </nav>
       {tab === "profile" && <Profile token={token} />}
       {tab === "orders" && (
@@ -197,37 +203,14 @@ export default function Home() {
           {DIETS.map(([value, name]) => (
             <button key={value} disabled={busy} className={me?.diet === value ? "on" : "quiet"} onClick={() => chooseDiet(value)}>{name}</button>
           ))}
-        </div>
-        <div className="log" aria-live="polite">
-          {log.length === 0 && <p className="hint">🍛 Hungry? Try “something spicy under ₹300”.</p>}
-          {log.map((m, i) => <p key={i} className={m.kind}>{rich(m.text)}</p>)}
-          {pending && !busy && (
-            <div className="confirm">
-              <button onClick={() => send("yes")}>Yes, place order</button>
-              <button className="quiet" onClick={() => send("no")}>No</button>
-            </div>
-          )}
-          {busy && <p className="tool">Working…</p>}
-          <div ref={end} />
-        </div>
-        <form onSubmit={(e: FormEvent) => { e.preventDefault(); send(text); }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="What would you like to eat?" aria-label="Message" />
-          {voice.supported && (
-            <button type="button" className={voice.listening ? "" : "quiet"} onClick={voice.toggle}
-              aria-label={voice.listening ? "Stop listening" : "Speak your message"}>
-              {voice.listening ? "⏹" : "🎤"}
+          {!!cart?.items.length && (
+            <button className="quiet cartbtn" aria-expanded={cartOpen} onClick={() => setCartOpen(!cartOpen)}>
+              <Icon name="orders" />{cart.items.reduce((n, i) => n + i.quantity, 0)} · ₹{cart.total}
             </button>
           )}
-          <button type="button" className="quiet" aria-pressed={readAloud} aria-label="Read replies aloud"
-            onClick={() => { aloud.current = !readAloud; setReadAloud(!readAloud); window.speechSynthesis?.cancel(); }}>
-            {readAloud ? "🔊" : "🔇"}
-          </button>
-          <button disabled={busy}>Send</button>
-        </form>
-        {voice.problem && <p className="warn">{voice.problem}</p>}
-      </section>
-
-      <aside>
+          <button className="avatar me" aria-label="Open profile" onClick={() => setTab("profile")}><Icon name="user" /></button>
+        </div>
+        {cartOpen && !!cart?.items.length && (
         <div className="bill">
           <h2>{cart?.restaurant_name ?? "Your cart"}</h2>
           {!cart?.items.length && <p className="hint">Ask Genie to add a dish.</p>}
@@ -241,7 +224,42 @@ export default function Home() {
           {!!cart?.items.length && <p className="total"><span>Total, about {cart.eta_minutes} min</span><span>₹{cart.total}</span></p>}
           {cart?.warnings.map((w) => <p key={w} className="warn">{w.replace(/^[A-Z_]+: /, "")}</p>)}
         </div>
-      </aside>
+        )}
+        <div className="log" aria-live="polite">
+          {log.length === 0 && <p className="hint">Hungry? Try “something spicy under ₹300”.</p>}
+          {log.map((m, i) => (
+            <div key={i} className={`row ${m.kind}`}>
+              {m.kind === "genie" && <span className="avatar"><Genie /></span>}
+              <p>{rich(m.text)}</p>
+              {m.kind === "you" && <span className="avatar"><Icon name="user" /></span>}
+            </div>
+          ))}
+          {pending && !busy && (
+            <div className="confirm">
+              <button onClick={() => send("yes")}>Yes, place order</button>
+              <button className="quiet" onClick={() => send("no")}>No</button>
+            </div>
+          )}
+          {busy && <p className="hint">Working…</p>}
+          <div ref={end} />
+        </div>
+        <form onSubmit={(e: FormEvent) => { e.preventDefault(); send(text); }}>
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="What would you like to eat?" aria-label="Message" />
+          {voice.supported && (
+            <button type="button" className={voice.listening ? "" : "quiet"} onClick={voice.toggle}
+              aria-label={voice.listening ? "Stop listening" : "Speak your message"}>
+              <Icon name={voice.listening ? "stop" : "mic"} />
+            </button>
+          )}
+          <button type="button" className="quiet" aria-pressed={readAloud} aria-label="Read replies aloud"
+            onClick={() => { aloud.current = !readAloud; setReadAloud(!readAloud); window.speechSynthesis?.cancel(); }}>
+            <Icon name={readAloud ? "sound" : "mute"} />
+          </button>
+          <button disabled={busy}><Icon name="send" />Send</button>
+        </form>
+        {voice.problem && <p className="warn">{voice.problem}</p>}
+      </section>
+
     </main>
     </div>
   );
