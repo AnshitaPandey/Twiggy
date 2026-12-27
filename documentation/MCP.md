@@ -152,5 +152,6 @@ The free hosting tier can take a short while to answer the first request after a
 
 ## Demo
 
-<iframe src="https://drive.google.com/file/d/1Z6NyTCTiAHoqk8XYB6E6-Z8bv-j_fASH/preview" 
-        width="100%" height="480" allow="autoplay"></iframe>
+[![Watch the demo](https://drive.google.com/thumbnail?id=1Z6NyTCTiAHoqk8XYB6E6-Z8bv-j_fASH&sz=w1000)](https://drive.google.com/file/d/1Z6NyTCTiAHoqk8XYB6E6-Z8bv-j_fASH/view)
+
+[Watch the demo video](https://drive.google.com/file/d/1Z6NyTCTiAHoqk8XYB6E6-Z8bv-j_fASH/view)
