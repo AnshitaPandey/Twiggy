@@ -8,7 +8,8 @@ CITIES = {
     "Bengaluru": (12.97, 77.59), "Chennai": (13.08, 80.27), "Delhi": (28.61, 77.21),
     "Hyderabad": (17.39, 78.49), "Mumbai": (19.08, 72.88), "Pune": (18.52, 73.86),
 }
-URL = "https://api.open-meteo.com/v1/forecast"  # free, no key
+URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"  # MET Norway: free, no key
+HEADERS = {"User-Agent": "TwiggyGenie/1.0 https://twiggy-ecru.vercel.app"}  # their terms require it
 _cache: dict[str, tuple[float, str]] = {}
 
 Fetch = Callable[[float, float], Awaitable[dict]]
@@ -39,15 +40,23 @@ def describe_weather(current: dict) -> str:
     return f"{feel}, {temperature}°C"
 
 
+def read_forecast(data: dict) -> dict:
+    """Current temperature, and rain expected in the next hour."""
+    current = data["properties"]["timeseries"][0]["data"]
+    rain = current.get("next_1_hours", {}).get("details", {}).get("precipitation_amount", 0)
+    return {
+        "temperature_2m": current["instant"]["details"]["air_temperature"],
+        "precipitation": rain,
+    }
+
+
 async def _fetch(lat: float, lng: float) -> dict:
     import httpx
 
-    async with httpx.AsyncClient(timeout=5) as client:
-        response = await client.get(URL, params={
-            "latitude": lat, "longitude": lng, "current": "temperature_2m,precipitation",
-        })
+    async with httpx.AsyncClient(timeout=5, headers=HEADERS) as client:
+        response = await client.get(URL, params={"lat": lat, "lon": lng})
     response.raise_for_status()
-    return response.json()["current"]
+    return read_forecast(response.json())
 
 
 async def right_now(city: str, fetch: Fetch = _fetch, now: Optional[datetime] = None) -> str:

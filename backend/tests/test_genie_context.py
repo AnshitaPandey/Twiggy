@@ -28,3 +28,12 @@ def test_meal_times_and_heat() -> None:
     assert [context.meal_time(h) for h in (8, 13, 17, 21, 2)] == [
         "breakfast", "lunch", "evening snack", "dinner", "late night"]
     assert context.describe_weather({"temperature_2m": 34, "precipitation": 0}) == "hot, 34°C"
+
+
+def test_forecast_is_read() -> None:
+    data = {"properties": {"timeseries": [{"data": {
+        "instant": {"details": {"air_temperature": 21.6}},
+        "next_1_hours": {"details": {"precipitation_amount": 0.4}},
+    }}]}}
+    assert context.describe_weather(context.read_forecast(data)) == "raining, 22°C"
+
