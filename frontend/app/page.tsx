@@ -22,6 +22,8 @@ export default function Home() {
   const [pending, setPending] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<Cart | null>(null);
+  const cartKey = cart?.items.map((i) => `${i.dish_id}:${i.quantity}`).join() ?? "";
+  useEffect(() => setCartOpen(!!cartKey), [cartKey]); // show the cart whenever it changes
   const [orders, setOrders] = useState<Order[]>([]);
   const [tab, setTab] = useState<"chat" | "orders" | "profile">("chat");
   const [me, setMe] = useState<{ id: string; diet: string } | null>(null);
@@ -203,14 +205,13 @@ export default function Home() {
           {DIETS.map(([value, name]) => (
             <button key={value} disabled={busy} className={me?.diet === value ? "on" : "quiet"} onClick={() => chooseDiet(value)}>{name}</button>
           ))}
-          {!!cart?.items.length && (
-            <button className="quiet cartbtn" aria-expanded={cartOpen} onClick={() => setCartOpen(!cartOpen)}>
-              <Icon name="orders" />{cart.items.reduce((n, i) => n + i.quantity, 0)} · ₹{cart.total}
-            </button>
-          )}
+          <button className="quiet cartbtn" aria-expanded={cartOpen} onClick={() => setCartOpen(!cartOpen)}>
+            <Icon name="orders" />
+            {cart?.items.length ? `${cart.items.reduce((n, i) => n + i.quantity, 0)} · ₹${cart.total}` : "Cart"}
+          </button>
           <button className="avatar me" aria-label="Open profile" onClick={() => setTab("profile")}><Icon name="user" /></button>
         </div>
-        {cartOpen && !!cart?.items.length && (
+        {cartOpen && (
         <div className="bill">
           <h2>{cart?.restaurant_name ?? "Your cart"}</h2>
           {!cart?.items.length && <p className="hint">Ask Genie to add a dish.</p>}
