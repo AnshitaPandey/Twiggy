@@ -8,7 +8,12 @@ AI food ordering: a commerce backend, an MCP server, the Genie chat agent and a 
 - Backend: https://twiggy-backend-xspo.onrender.com
 - MCP server: `https://twiggy-backend-xspo.onrender.com/mcp` (bearer token from `POST /api/eval/token`)
 
-**Current state:** backend, guardrails, MCP server, Genie, web app, evals and deployment are done. Bonus features are not built yet.
+## Bonus features
+- **Hinglish:** understands requests like "300 ke andar kuch teekha, peanut nahi chahiye"; common Hinglish allergy, budget and yes/no phrases are also handled in code.
+- **Voice:** speak your message and hear replies, using the browser's speech engine (Chrome or Edge).
+- **Time and weather:** suggestions take the local time and weather into account.
+
+Weather data from [MET Norway](https://api.met.no/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rain and temperature are summarised from the forecast.
 
 ## Quick start
 See the [development guide](documentation/dev_guide.md).
