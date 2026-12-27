@@ -50,16 +50,21 @@ Tool errors are returned as JSON with `code`, `message` and `details`.
 | `HIGH_VALUE_NOT_CONFIRMED` | Ask the user to confirm the amount |
 | `CANNOT_CANCEL` | The order has progressed too far |
 
-## Connecting a client
+## How to add the MCP server to Claude and other tools
 
-**MCP Inspector**
+You need the server URL and an access token:
 
-```bash
-npx @modelcontextprotocol/inspector --cli https://twiggy-backend-xspo.onrender.com/mcp \
-  --transport http --header "Authorization: Bearer <token>" --method tools/list
-```
+- **URL:** `https://twiggy-backend-xspo.onrender.com/mcp`
+- **Token:** see [Get a test token](../README.md#get-a-test-token)
 
-**Claude Desktop**, through the `mcp-remote` bridge, in `claude_desktop_config.json`:
+Replace `<token>` below with your token. Tokens expire after 24 hours; after that, request a new one and update the configuration. Keep the token private and do not commit configuration files that contain it.
+
+### Claude Desktop
+
+Claude Desktop connects through the `mcp-remote` bridge, which requires [Node.js](https://nodejs.org).
+
+1. Open **Settings → Developer → Edit Config** to open `claude_desktop_config.json`.
+2. Add the server. If the file already has `mcpServers`, add `twiggy` inside it.
 
 ```json
 {
@@ -78,4 +83,74 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-backend-xspo.onrender.c
 }
 ```
 
+3. Quit Claude Desktop completely and open it again.
+4. In a new chat, check that the `twiggy` tools are listed, then ask: "Find me a vegetarian dinner under ₹300 on Twiggy."
+
+### Claude on the web (custom connector)
+
+This route works only if the **Add custom connector** dialog offers **Request headers**, which is in beta and not available to every account. The server uses bearer tokens, not OAuth.
+
+1. Open **Customize → Connectors → Add custom connector**.
+2. Enter the server URL.
+3. Choose **No sign-in**, then add a request header named `authorization` with the value `Bearer <token>`.
+
+### Claude Code
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-backend-xspo.onrender.com/mcp \
+  --header "Authorization: Bearer <token>"
+```
+
+Check the connection with `claude mcp list`, or `/mcp` inside Claude Code.
+
+### Cursor
+
+Add the server to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "https://twiggy-backend-xspo.onrender.com/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+### VS Code (GitHub Copilot)
+
+Set an environment variable named `TWIGGY_TOKEN` to your token, then add the server to `~/.copilot/mcp-config.json`:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "type": "http",
+      "url": "https://twiggy-backend-xspo.onrender.com/mcp",
+      "headers": { "Authorization": "Bearer ${TWIGGY_TOKEN}" },
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+Restart VS Code after setting the variable.
+
+### MCP Inspector
+
+```bash
+npx @modelcontextprotocol/inspector --cli https://twiggy-backend-xspo.onrender.com/mcp \
+  --transport http --header "Authorization: Bearer <token>" --method tools/list
+```
+
+### Other clients
+
+Any client that supports Streamable HTTP and custom headers can connect using the URL and the `Authorization: Bearer <token>` header. Clients that support only local servers can use `mcp-remote` as shown for Claude Desktop.
+
 The free hosting tier can take a short while to answer the first request after a period of inactivity.
+
+## Demo
+
+<iframe src="https://drive.google.com/file/d/1Z6NyTCTiAHoqk8XYB6E6-Z8bv-j_fASH/preview" 
+        width="100%" height="480" allow="autoplay"></iframe>
